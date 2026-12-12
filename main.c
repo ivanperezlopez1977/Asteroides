@@ -7,6 +7,8 @@
 #define ALTO  600
 
 #define MAX_ESTRELLAS 100
+#define VEL_MIN_ESTRELLA 20    /* píxeles por segundo (sección de constantes) */
+#define VEL_MAX_ESTRELLA 90
 
 #define GIRO_VEL 4.0f   /* radianes por segundo */
 
@@ -64,33 +66,34 @@ static void crearEstrellas(Partida *p)
 {
     for (int i = 0; i < MAX_ESTRELLAS; i++)
     {
-        p->estrellas[i].x = GetRandomValue(0, ANCHO);
-        p->estrellas[i].y = GetRandomValue(0, ALTO);
-        p->estrellas[i].vel = GetRandomValue(2, 15) / 10.0f;
+        p->estrellas[i].x   = GetRandomValue(0, ANCHO);
+        p->estrellas[i].y   = GetRandomValue(0, ALTO);
+        p->estrellas[i].vel = GetRandomValue(VEL_MIN_ESTRELLA, VEL_MAX_ESTRELLA);
     }
 }
 
-static void moverEstrellas(Partida *p)
+static void moverEstrellas(Partida *p, float dt)          /* dt aquí: movimiento */
 {
     for (int i = 0; i < MAX_ESTRELLAS; i++)
     {
-        p->estrellas[i].y += p->estrellas[i].vel;
+        p->estrellas[i].y += p->estrellas[i].vel * dt;
         if (p->estrellas[i].y > ALTO)
         {
-            p->estrellas[i].y = 0;                       /* Vuelve a entrar por arriba */
+            p->estrellas[i].y = 0;
             p->estrellas[i].x = GetRandomValue(0, ANCHO);
         }
     }
 }
 
-static void dibujarEstrellas(const Partida *p)
+static void dibujarEstrellas(const Partida *p)            /* sin dt: solo brillo */
 {
     for (int i = 0; i < MAX_ESTRELLAS; i++)
     {
         const Estrella *e = &p->estrellas[i];
-        DrawPixel((int)e->x, (int)e->y, Fade(WHITE, e->vel / 1.5f));
+        DrawPixel((int)e->x, (int)e->y,
+                  Fade(WHITE, e->vel / (float)VEL_MAX_ESTRELLA));   /* 0,22 … 1 */
     }
-}   
+}  
 
 static void girarNave(Nave *n, float dt)
 {
@@ -178,9 +181,9 @@ static void dibujarJuego(const Partida *p)
 {
     BeginDrawing();
     ClearBackground(BLACK);
+    dibujarEstrellas(p);
     dibujarNave(&p->nave);
     EndDrawing();
-    dibujarEstrellas(p);
 }
 
 /* ================================ MAIN ============================== */
@@ -195,14 +198,14 @@ int main(void)
 
     while (!WindowShouldClose())
     {
-        moverEstrellas(&partida);
-
         if (partida.estado == JUGANDO)
             actualizarJuego(&partida);
         else if (IsKeyPressed(KEY_ENTER))
             nuevaPartida(&partida);
 
         dibujarJuego(&partida);
+        
+        moverEstrellas(&partida, GetFrameTime());   /* animar el fondo aunque haya mensaje */
     }
 
     CloseWindow();
