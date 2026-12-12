@@ -6,7 +6,12 @@
 #define ANCHO 800
 #define ALTO  600
 
+#define MAX_ESTRELLAS 100
+
 #define GIRO_VEL 4.0f   /* radianes por segundo */
+
+#define ACELERACION 300.0f   /* píxeles/segundo² */
+#define ROZAMIENTO  0.5f     /* fracción de velocidad que se pierde por segundo */
 
 /* =============================== TIPOS ==============================
  * Orden: primero los tipos que no dependen de nada,
@@ -27,6 +32,12 @@ typedef struct
     float   angulo;   /* en radianes; 0 = apunta arriba   */
 } Nave;
 
+typedef struct
+{
+    float x, y;
+    float vel;        /* Las lejanas van más despacio y brillan menos */
+} Estrella;
+
 typedef struct        /* Partida va después porque CONTIENE una Nave */
 {
     Estado estado;
@@ -34,6 +45,7 @@ typedef struct        /* Partida va después porque CONTIENE una Nave */
     int    nivel;
     int    vidas;
     int    puntuacion;
+    Estrella estrellas[MAX_ESTRELLAS];
 } Partida;
 
 /* ======================== FUNCIONES AUXILIARES ======================
@@ -48,16 +60,70 @@ static Vector2 rotar(Vector2 v, float ang)
 
 /* =============================== LÓGICA ============================= */
 
+static void crearEstrellas(Partida *p)
+{
+    for (int i = 0; i < MAX_ESTRELLAS; i++)
+    {
+        p->estrellas[i].x = GetRandomValue(0, ANCHO);
+        p->estrellas[i].y = GetRandomValue(0, ALTO);
+        p->estrellas[i].vel = GetRandomValue(2, 15) / 10.0f;
+    }
+}
+
+static void moverEstrellas(Partida *p)
+{
+    for (int i = 0; i < MAX_ESTRELLAS; i++)
+    {
+        p->estrellas[i].y += p->estrellas[i].vel;
+        if (p->estrellas[i].y > ALTO)
+        {
+            p->estrellas[i].y = 0;                       /* Vuelve a entrar por arriba */
+            p->estrellas[i].x = GetRandomValue(0, ANCHO);
+        }
+    }
+}
+
+static void dibujarEstrellas(const Partida *p)
+{
+    for (int i = 0; i < MAX_ESTRELLAS; i++)
+    {
+        const Estrella *e = &p->estrellas[i];
+        DrawPixel((int)e->x, (int)e->y, Fade(WHITE, e->vel / 1.5f));
+    }
+}   
+
 static void girarNave(Nave *n, float dt)
 {
     if (IsKeyDown(KEY_LEFT))  n->angulo -= GIRO_VEL * dt;
     if (IsKeyDown(KEY_RIGHT)) n->angulo += GIRO_VEL * dt;
+}       
+
+static void moverNave(Nave *n, float dt)
+{
+    /* 1. Si se pulsa arriba: calcular dir (la línea de arriba)
+          y sumar a vel.x y vel.y   dir × ACELERACION × dt     */
+
+    if (IsKeyDown(KEY_UP))
+    {
+        Vector2 dir = rotar((Vector2){ 0, -1 }, n->angulo);
+        n->vel.x += dir.x * ACELERACION * dt;
+        n->vel.y += dir.y * ACELERACION * dt;
+    }
+
+    /* 2. Rozamiento: multiplicar vel.x y vel.y por (1 - ROZAMIENTO * dt) */
+    n->vel.x *= (1.0f - ROZAMIENTO * dt);
+    n->vel.y *= (1.0f - ROZAMIENTO * dt);
+
+    /* 3. Mover: sumar a pos.x y pos.y   vel × dt               */
+    n->pos.x += n->vel.x * dt;
+    n->pos.y += n->vel.y * dt;
 }
 
 static void actualizarJuego(Partida *p)
 {
     float dt = GetFrameTime();
     girarNave(&p->nave, dt);
+    moverNave(&p->nave, dt);
 }
 
 static void nuevaPartida(Partida *p)
@@ -70,6 +136,8 @@ static void nuevaPartida(Partida *p)
     p->nave.pos    = (Vector2){ ANCHO / 2.0f, ALTO / 2.0f };
     p->nave.vel    = (Vector2){ 0, 0 };
     p->nave.angulo = 0;
+
+    crearEstrellas(p);
 }
 
 /* =============================== DIBUJO ============================= */
@@ -98,6 +166,7 @@ static void dibujarJuego(const Partida *p)
     ClearBackground(BLACK);
     dibujarNave(&p->nave);
     EndDrawing();
+    dibujarEstrellas(p);
 }
 
 /* ================================ MAIN ============================== */
@@ -112,6 +181,8 @@ int main(void)
 
     while (!WindowShouldClose())
     {
+        moverEstrellas(&partida);
+
         if (partida.estado == JUGANDO)
             actualizarJuego(&partida);
         else if (IsKeyPressed(KEY_ENTER))
