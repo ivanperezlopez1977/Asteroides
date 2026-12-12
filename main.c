@@ -15,9 +15,20 @@
 #define ACELERACION 300.0f   /* píxeles/segundo² */
 #define ROZAMIENTO  0.5f     /* fracción de velocidad que se pierde por segundo */
 
+#define MAX_BALAS   8
+#define BALA_VEL    500.0f   /* píxeles por segundo */
+#define BALA_VIDA   1.5f     /* segundos            */
+
 /* =============================== TIPOS ==============================
  * Orden: primero los tipos que no dependen de nada,
  * después los que contienen a otros.                                  */
+
+ typedef struct
+{
+    Vector2 pos;
+    Vector2 vel;
+    float   vida;     /* segundos que le quedan; <= 0 significa inactiva */
+} Bala;
 
 typedef enum
 {
@@ -48,6 +59,7 @@ typedef struct        /* Partida va después porque CONTIENE una Nave */
     int    vidas;
     int    puntuacion;
     Estrella estrellas[MAX_ESTRELLAS];
+    Bala balas[MAX_BALAS];
 } Partida;
 
 /* ======================== FUNCIONES AUXILIARES ======================
@@ -61,6 +73,50 @@ static Vector2 rotar(Vector2 v, float ang)
 }
 
 /* =============================== LÓGICA ============================= */
+
+static void dispararBala(Partida *p)
+{
+    for (int i = 0; i < MAX_BALAS; i++)
+    {
+        if (p->balas[i].vida <= 0)   /* bala inactiva */
+        {
+            p->balas[i].pos = p->nave.pos;
+            p->balas[i].vel.x = sinf(p->nave.angulo) * BALA_VEL;
+            p->balas[i].vel.y = -cosf(p->nave.angulo) * BALA_VEL;
+            p->balas[i].vida = BALA_VIDA;
+            break;   /* solo dispara una bala por fotograma */
+        }
+    }
+}
+
+static void dibujarBalas(const Partida *p)
+{
+    for (int i = 0; i < MAX_BALAS; i++)
+    {
+        if (p->balas[i].vida > 0)
+            DrawCircle((int)p->balas[i].pos.x, (int)p->balas[i].pos.y, 3, WHITE);
+    }
+}
+
+static void moverBalas(Partida *p, float dt)
+{
+    for (int i = 0; i < MAX_BALAS; i++)
+    {
+        if (p->balas[i].vida > 0)
+        {
+            p->balas[i].pos.x += p->balas[i].vel.x * dt;
+            p->balas[i].pos.y += p->balas[i].vel.y * dt;
+            p->balas[i].vida -= dt;
+
+            /* Desactiva la bala si sale de la pantalla */
+            if (p->balas[i].pos.x < 0 || p->balas[i].pos.x > ANCHO ||
+                p->balas[i].pos.y < 0 || p->balas[i].pos.y > ALTO)
+            {
+                p->balas[i].vida = 0;
+            }
+        }
+    }
+}
 
 static void crearEstrellas(Partida *p)
 {
@@ -141,6 +197,10 @@ static void actualizarJuego(Partida *p)
     float dt = GetFrameTime();
     girarNave(&p->nave, dt);
     moverNave(&p->nave, dt);
+    moverBalas(p, dt);
+
+    if (IsKeyPressed(KEY_SPACE))
+        dispararBala(p);
 }
 
 static void nuevaPartida(Partida *p)
@@ -183,6 +243,7 @@ static void dibujarJuego(const Partida *p)
     ClearBackground(BLACK);
     dibujarEstrellas(p);
     dibujarNave(&p->nave);
+    dibujarBalas(p);
     EndDrawing();
 }
 
