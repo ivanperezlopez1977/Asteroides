@@ -96,7 +96,18 @@ static void girarNave(Nave *n, float dt)
 {
     if (IsKeyDown(KEY_LEFT))  n->angulo -= GIRO_VEL * dt;
     if (IsKeyDown(KEY_RIGHT)) n->angulo += GIRO_VEL * dt;
-}       
+}
+
+static void envolver(Vector2 *pos)
+{
+    /* si pos->x < 0      → sumarle ANCHO
+       si pos->x > ANCHO  → restarle ANCHO
+       lo mismo con y y ALTO              */
+    if (pos->x < 0)      pos->x += ANCHO;
+    if (pos->x > ANCHO)  pos->x -= ANCHO;
+    if (pos->y < 0)      pos->y += ALTO;
+    if (pos->y > ALTO)  pos->y -= ALTO;
+}
 
 static void moverNave(Nave *n, float dt)
 {
@@ -117,6 +128,9 @@ static void moverNave(Nave *n, float dt)
     /* 3. Mover: sumar a pos.x y pos.y   vel × dt               */
     n->pos.x += n->vel.x * dt;
     n->pos.y += n->vel.y * dt;
+
+    /* 4. Envolver: si sale por un lado, que entre por el otro */
+    envolver(&n->pos);
 }
 
 static void actualizarJuego(Partida *p)
